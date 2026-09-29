@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReservationStatus {
+  BOOKED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model Restaurant {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  name           String
+  timezone       String
+  defaultTurnMinutes Int       @default(90)
+  tables         DiningTable[]
+  reservations   Reservation[]
+  createdAt      DateTime      @default(now())
+}
+
+model DiningTable {
+  id           String        @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  label        String
+  capacity     Int
+  x            Int           @default(0)
+  y            Int           @default(0)
+  active       Boolean       @default(true)
+  reservations ReservationTable[]
+
+  @@unique([restaurantId, label])
+  @@index([restaurantId, capacity])
+}
+
+model Reservation {
+  id           String             @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  guestName    String
+  guestPhone   String
+  partySize    Int
+  startsAt     DateTime
+  endsAt       DateTime
+  status       ReservationStatus  @default(BOOKED)
+  noShowReason String?
+  tables       ReservationTable[]
+  createdAt    DateTime           @default(now())
+
+  @@index([restaurantId, startsAt, endsAt])
+  @@index([status])
+}
+
+model ReservationTable {
+  id            String       @id @default(cuid())
+  reservationId String
+  reservation   Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  tableId       String
+  table         DiningTable  @relation(fields: [tableId], references: [id])
+
+  @@unique([reservationId, tableId])
+  @@index([tableId])
+}
